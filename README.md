@@ -19,6 +19,6 @@ npm install
 npm run dev
 ```
 
-브라우저로 `http://localhost:5173`. 테마를 바꾸면 `npx astryx theme build src/themes/interx-theme.ts`. 상태 점검은 `npx astryx doctor`.
+브라우저로 `http://localhost:5180` (포트는 `vite.config.ts` 에 고정, 점유 중이면 바로 에러). 테마를 바꾸면 `npx astryx theme build src/themes/interx-theme.ts`. 상태 점검은 `npx astryx doctor`.
 
 화면 설계 · 테마 결정 기록은 이 저장소 밖 `P018-itsm/design/` 에 있다(`screens.md`, `tokens/theme.md`).
