@@ -5,9 +5,10 @@ export const interxTheme = defineTheme({
   name: 'interx',
   extends: neutralTheme,
   tokens: {
-    '--color-accent': ['#C2410C', '#FF922B'],
-    '--color-accent-muted': ['#FFE4D1', '#4A2410'],
-    '--color-text-accent': ['#C2410C', '#FFA366'],
-    '--color-icon-accent': ['#C2410C', '#FFA366'],
+    '--color-accent': ['#FF8000', '#FF8000'],
+    '--color-on-accent': ['#111111', '#111111'],
+    '--color-accent-muted': ['#FFEAD6', '#4A2410'],
+    '--color-text-accent': ['#B85600', '#FF8000'],
+    '--color-icon-accent': ['#B85600', '#FF8000'],
   },
 });
