@@ -4,6 +4,7 @@ from basis.audit.models import AuditEntry
 from basis.crypto import BlindIndexField, EncryptedField
 
 HIDDEN = "***"
+NEVER_SNAPSHOT = frozenset({"password"})
 
 
 def snapshot(instance, fields=None) -> dict:
@@ -11,7 +12,7 @@ def snapshot(instance, fields=None) -> dict:
     for field in instance._meta.concrete_fields:
         if fields is not None and field.name not in fields:
             continue
-        if isinstance(field, BlindIndexField):
+        if isinstance(field, BlindIndexField) or field.name in NEVER_SNAPSHOT:
             continue
         if isinstance(field, EncryptedField):
             result[field.name] = HIDDEN if getattr(instance, field.attname) else None

@@ -51,7 +51,7 @@ def command_view(command_cls, *, with_target: bool):
         def post(self, request, pk=None):
             result = execute(command_cls, request.user, target_id=pk if with_target else None, payload=request.data)
             data = command_cls.output(result).data if command_cls.output is not None and result is not None else None
-            return ok(data, status=200 if with_target else 201)
+            return ok(data, status=201 if command_cls.creates else 200)
 
     CommandView.__name__ = f"{command_cls.__name__}View"
     return CommandView.as_view()

@@ -1,7 +1,7 @@
 from basis.settings.base import *  # noqa: F401,F403
 from basis.settings.base import INSTALLED_APPS, require_local_database
 
-SECRET_KEY = "test-only-not-secret"
+SECRET_KEY = "test-only-not-secret-padding-to-64-bytes-0123456789abcdef"
 DEBUG = False
 ALLOWED_HOSTS = ["testserver"]
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}

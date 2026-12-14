@@ -51,3 +51,7 @@ def test_snapshot_hides_encrypted():
     assert shot["rrn"] == "***"
     assert shot["title"] == "t"
     assert "rrn_index" not in shot
+
+
+def test_snapshot_never_includes_password_hash(make_user):
+    assert "password" not in snapshot(make_user("p"))

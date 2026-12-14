@@ -19,9 +19,13 @@ class Command:
     input: type[serializers.Serializer] | None = None
     output: type[serializers.Serializer] | None = None
     audit_fields: tuple[str, ...] | None = None
+    audit_note: str = ""
+    creates: bool = False
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
+        if cls.__dict__.get("abstract", False):
+            return
         if not cls.action:
             raise ImproperlyConfigured(f"{cls.__name__}: action 이 필요합니다.")
         if cls.input is not None:
@@ -58,10 +62,11 @@ def execute(command_cls, actor, *, target_id=None, payload=None):
         policy.check(actor, command_cls.action, target)
         data = _validate(command_cls, payload)
         before = snapshot(target, command_cls.audit_fields) if target is not None else None
-        result = command_cls().run(actor, target, data)
+        command = command_cls()
+        result = command.run(actor, target, data)
         audited = result if isinstance(result, models.Model) else target
         after = snapshot(audited, command_cls.audit_fields) if isinstance(audited, models.Model) else None
-        record(actor, command_cls.action, audited, before=before, after=after)
+        record(actor, command_cls.action, audited, before=before, after=after, note=command.audit_note)
         return result
 
 
@@ -132,6 +137,7 @@ def CrudCommands(model, fields, action_prefix: str) -> dict[str, type[Command]]:
             "input": input_class,
             "output": output,
             "run": run,
+            "creates": verb == "create",
         }
         return type(f"{model.__name__}{verb.title()}", (Command,), attrs)
 
