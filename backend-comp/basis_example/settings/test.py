@@ -1,5 +1,5 @@
 from basis.settings.base import *  # noqa: F401,F403
-from basis.settings.base import require_local_database
+from basis.settings.base import INSTALLED_APPS, require_local_database
 
 SECRET_KEY = "test-only-not-secret"
 DEBUG = False
@@ -8,3 +8,5 @@ DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memor
 require_local_database(DATABASES)
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 ROOT_URLCONF = "basis_example.urls"
+INSTALLED_APPS = [*INSTALLED_APPS, "notes"]
+BASIS = {"ROLES": ("writer", "reviewer")}

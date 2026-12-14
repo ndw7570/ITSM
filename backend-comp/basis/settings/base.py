@@ -8,6 +8,7 @@ BASIS_APPS = [
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "basis",
+    "basis.accounts",
 ]
 
 INSTALLED_APPS = [
@@ -67,6 +68,7 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "basis_accounts.User"
 
 
 def require_local_database(databases: dict) -> None:
