@@ -25,8 +25,12 @@ def issue_tokens(user) -> dict:
     return {"access": str(refresh.access_token), "refresh": str(refresh)}
 
 
-def refresh_owner_id(token: RefreshToken):
-    return token.get(api_settings.USER_ID_CLAIM)
+def refresh_owner_id(token: RefreshToken) -> str:
+    return str(token.get(api_settings.USER_ID_CLAIM))
+
+
+def owns(token: RefreshToken, user) -> bool:
+    return refresh_owner_id(token) == str(getattr(user, api_settings.USER_ID_FIELD))
 
 
 class LiveUserRefreshSerializer(TokenRefreshSerializer):

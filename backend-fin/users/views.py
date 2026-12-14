@@ -17,7 +17,7 @@ from hr.models.common.audit import AuditEntry
 from hr.models.employee.employee import Employee
 
 from . import account_delete
-from .auth import issue_tokens, refresh_owner_id
+from .auth import issue_tokens, owns
 from . import tier as tier_svc
 
 from .roles import actor_name_of, actor_role_of, assignable_roles, grantable_roles
@@ -117,7 +117,7 @@ class LogoutView(APIView):
             token = RefreshToken(body.validated_data["refresh"])
         except TokenError as error:
             raise ValidationError({"refresh": str(error)}) from error
-        if refresh_owner_id(token) != request.user.pk:
+        if not owns(token, request.user):
             raise PermissionDenied("자기 토큰만 로그아웃할 수 있습니다.")
         token.blacklist()
         return success_response({"logged_out": True})
