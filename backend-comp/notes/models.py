@@ -1,16 +1,22 @@
 from django.db import models
 
+from basis.crypto import BlindIndexField, EncryptedField
 from basis.models import SoftDeleteModel, alive_unique
 
 
 class Note(SoftDeleteModel):
     title = models.CharField(max_length=200)
     status = models.CharField(max_length=20, default="draft")
+    rrn = EncryptedField(null=True, blank=True)
+    rrn_index = BlindIndexField(source="rrn")
 
     soft_cascade = ("comments",)
 
     class Meta:
-        constraints = [alive_unique("title", name="uq_note_title_alive")]
+        constraints = [
+            alive_unique("title", name="uq_note_title_alive"),
+            alive_unique("rrn_index", name="uq_note_rrn_alive"),
+        ]
 
 
 class Comment(SoftDeleteModel):

@@ -9,4 +9,9 @@ require_local_database(DATABASES)
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 ROOT_URLCONF = "basis_example.urls"
 INSTALLED_APPS = [*INSTALLED_APPS, "notes"]
-BASIS = {"ROLES": ("writer", "reviewer")}
+BASIS = {
+    "ROLES": ("writer", "reviewer"),
+    "ENCRYPTION_KEYS": {"1": "dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHQ="},
+    "ENCRYPTION_KEY_VERSION": "1",
+    "INDEX_KEY": "aWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWk=",
+}
