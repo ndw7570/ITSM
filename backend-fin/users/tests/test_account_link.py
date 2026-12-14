@@ -64,6 +64,7 @@ class LinkTest(APITestCase):
         일을 할 수 있는 것처럼 보인다. 전권을 가진 것은 사람이 아니라 계정이다.
         """
         root = account("interx_admin", is_superuser=True, is_staff=True)
+        self.client.force_authenticate(account("interx_admin2", is_superuser=True, is_staff=True))
 
         res = self.link(root.pk, self.who.employee_id)
 

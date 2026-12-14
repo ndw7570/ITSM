@@ -21,6 +21,7 @@ Django 쪽 축(`/admin/` 문과 Django 자체 퍼미션)이라 없앨 수 없어
 한 벌이 둘을 쓴다 — 어긋나면 `test_tier` 가 운다.
 """
 from django.db import transaction
+from rest_framework.exceptions import PermissionDenied
 
 from users.models import UserProfile
 
@@ -101,6 +102,15 @@ def rank_of(user) -> int:
 def at_least(user, tier: str) -> bool:
     """이 계정이 그 등급 이상인가"""
     return rank_of(user) >= RANK[tier]
+
+
+def can_manage(actor, target) -> bool:
+    return rank_of(target) <= rank_of(actor)
+
+
+def require_can_manage(actor, target) -> None:
+    if not can_manage(actor, target):
+        raise PermissionDenied("자기보다 높은 권한의 계정은 바꿀 수 없습니다.")
 
 
 def is_master(user) -> bool:

@@ -252,6 +252,7 @@ class AccountEmployeeView(APIView):
         employee_id = body.validated_data["employee_id"]
 
         target = get_object_or_404(User.objects.select_related("profile"), pk=pk)
+        tier_svc.require_can_manage(request.user, target)
         self._guard_not_system(target)
         employee = self._employee(employee_id, target)
 
@@ -404,8 +405,7 @@ class RoleAssignView(APIView):
 
         # 윗등급은 못 건드린다. 등급을 세우는 규칙(`TierAssignView._guard`)과
         # 같은 결이다 — 관리자가 최고관리자를, 최고관리자가 마스터를 못 바꾼다
-        if tier_svc.rank_of(target) > tier_svc.rank_of(actor):
-            raise PermissionDenied("자기보다 높은 권한의 계정은 바꿀 수 없습니다.")
+        tier_svc.require_can_manage(actor, target)
 
         # ★ **자격 검사 뒤에 온다.** 먼저 두면 관리자가 최고관리자를 건드릴 때
         #   「역할이 안 맞는다」가 나간다 — 진짜 이유는 「윗권한」이다.
@@ -498,8 +498,7 @@ class TierAssignView(APIView):
         # 위 검사가 「자기보다 낮은 등급만 준다」라 아무도 master 를 못 만들고,
         # 여기까지 막으면 아무도 못 지운다. 내리는 것은 권한을 **늘리지 않으므로**
         # 번식 걱정이 없다 (2026-10-15).
-        if tier_svc.rank_of(target) > tier_svc.rank_of(actor):
-            raise PermissionDenied("자기보다 높은 등급의 계정은 바꿀 수 없습니다.")
+        tier_svc.require_can_manage(actor, target)
 
         # master 가 0 이 되면 **아무도 다시 세울 수 없다.** 위의 「자기 것은 못
         # 바꾼다」가 이미 막지만(마지막 하나는 자기 자신뿐이다) 그물로 남겨 둔다
@@ -539,6 +538,7 @@ class PasswordResetView(APIView):
         user = User.objects.filter(pk=pk).first()
         if user is None:
             raise NotFound("없는 계정입니다.")
+        tier_svc.require_can_manage(request.user, user)
 
         password = provision.reset_password(user, by=request.user)
         return success_response({
@@ -599,6 +599,7 @@ class AccountActiveView(APIView):
         # 스스로 잠그면 아무도 못 푼다. 자기 역할을 자기가 못 바꾸는 것과 같은 이유
         if actor.pk == target.pk:
             raise PermissionDenied("자기 계정은 잠글 수 없습니다. 다른 관리자에게 요청해 주세요.")
+        tier_svc.require_can_manage(actor, target)
         # **마지막 열쇠 하나만** 막는다. 전에는 전체 권한(admin 이상) 전부를
         # 막았는데, 그러면 퇴사한 관리자 계정도 못 잠근다 — 잠그는 일이 가장
         # 흔한 대상이 바로 그쪽이다. 윗등급은 `_guard` 위쪽이 이미 막는다
