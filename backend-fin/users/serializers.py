@@ -4,7 +4,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from users.models import UserProfile
 from users import tier as tier_svc
-from users.roles import grantable_roles, role_of
+from users.roles import grantable_roles, role_choices, role_of
 
 
 User = get_user_model()
@@ -56,26 +56,20 @@ class MeSerializer(serializers.ModelSerializer):
 
 class AccountCreateSerializer(serializers.Serializer):
     """
-    접속 계정 발급. **계정 · 직원 연결 · 역할을 한 번에 받는다.**
+    접속 계정 발급. **계정과 역할을 한 번에 받는다.**
 
     역할을 필수로 받는 이유 — 따로 두면 역할 없는 접속 계정이 쌓인다.
-    모든 사원이 이 사이트에 들어올 필요도, 들어와서도 안 된다.
 
     비밀번호는 받지 않는다. **서버가 임시 비밀번호를 만들어 한 번만 보여 준다.**
     """
 
-    employee_id = serializers.IntegerField()
-    # 보안담당자가 입사준비에 적어 둔 구글 계정을 화면이 미리 채워 보낸다
     login_id = serializers.CharField(max_length=150)
-    role = serializers.ChoiceField(choices=UserProfile.Role.choices)
+    role = serializers.ChoiceField(choices=role_choices())
 
 
 class AccountSerializer(serializers.ModelSerializer):
     """역할 부여 화면의 대상자 한 줄"""
     role = serializers.SerializerMethodField()
-    # **누구인지**. 이게 비어 있으면 역할을 줄 수 없다 —
-    # 역할은 계정이 아니라 회사의 사람에게 준다
-    employee = serializers.SerializerMethodField()
     # 전권 중에서도 윗자리인가. 화면이 **못 거두는 줄에 버튼을 안 그리려면**
     # 줄마다 알아야 한다 (`users/tier.py`)
     tier = serializers.SerializerMethodField()
@@ -83,7 +77,7 @@ class AccountSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            "id", "username", "email", "role", "employee",
+            "id", "username", "email", "role",
             "is_superuser", "tier", "is_active",
         )
 
@@ -94,23 +88,6 @@ class AccountSerializer(serializers.ModelSerializer):
         profile = getattr(obj, "profile", None)
         return profile.role if profile else None
 
-    def get_employee(self, obj) -> dict | None:
-        profile = getattr(obj, "profile", None)
-        if profile is None or profile.employee_id is None:
-            return None
-        return {
-            "id": profile.employee_id,
-            "name": profile.employee.employee_name,
-            "employee_code": profile.employee.employee_code,
-        }
-
-
-class AccountEmployeeSerializer(serializers.Serializer):
-    """
-    계정이 누구인지 정한다. `null` 이면 연결을 끊는다 —
-    사람이 바뀌었는데 못 끊으면 남의 이름으로 기록이 남는다.
-    """
-    employee_id = serializers.IntegerField(allow_null=True)
 
 
 class TierAssignSerializer(serializers.Serializer):
@@ -133,7 +110,7 @@ class RoleAssignSerializer(serializers.Serializer):
     """
     # 역할을 비우는 것(회수)도 허용한다. null 이면 아무것도 못 하는 계정이 된다
     role = serializers.ChoiceField(
-        choices=UserProfile.Role.choices, allow_null=True,
+        choices=role_choices(), allow_null=True,
     )
 
 

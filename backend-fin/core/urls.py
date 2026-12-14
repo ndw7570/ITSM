@@ -31,17 +31,6 @@ from django.urls import path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # 마운트 지점에 슬래시를 둔다. 하위 경로가 '/' 로 시작하면 Django 가 W002 를 낸다
-    path("api/hr/", include("hr.urls"),),
-
-    # 입사자 포털 — 로그인이 없다. 인증 체계가 달라 경로를 나눠 둔다
-    path("api/portal/", include("hr.portal.urls")),
-
-    # 밖으로 나가는 자리. **묶음을 가른다** - 내부 업무(`api/hr`)와 섞으면
-    # 다음 사람이 「여기도 칸 하나 추가하지」를 한다. 막는 방식도 다르다
-    # (연동 키 · `hr/integration/auth.py`)
-    path("api/integration/", include("hr.integration.urls")),
-
     # LogIn ULR
     path("users/", include("users.urls")),
     path("users/auth/login/", ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),

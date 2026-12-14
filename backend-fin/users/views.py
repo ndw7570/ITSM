@@ -13,21 +13,20 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from core.views.response import success_response
-from hr.models.common.audit import AuditEntry
-from hr.models.employee.employee import Employee
+from core import audit
+from core.models.audit import AuditEntry
 
 from . import account_delete
 from .auth import issue_tokens, owns
 from . import tier as tier_svc
 
-from .roles import actor_name_of, actor_role_of, assignable_roles, grantable_roles
+from .roles import assignable_roles, grantable_roles, role_label
 from .models import UserProfile
 from . import provision
 from .serializers import (
     AccountActiveSerializer,
     TierAssignSerializer,
     AccountCreateSerializer,
-    AccountEmployeeSerializer,
     AccountSerializer,
     LoginSerializer,
     LogoutSerializer,
@@ -89,19 +88,7 @@ class PasswordChangeView(APIView):
             current=body.validated_data["current_password"],
             new=body.validated_data["new_password"],
         )
-        # 결재가 아니라 **본인 계정 작업**이다. 역할을 받기 전에도 하는 일이라
-        # 「본인」으로 남긴다. 무엇으로 바꿨는지는 적지 않는다 — 로그를 볼 수
-        # 있는 사람이 남의 비밀번호를 알게 되면 바꾼 보람이 없다
-        profile = getattr(request.user, "profile", None)
-        AuditEntry.objects.create(
-            actor_id=request.user.pk,
-            actor_name=actor_name_of(request.user),
-            actor_role=actor_role_of(
-                request.user, default=AuditEntry.ActorRole.CANDIDATE,
-            ),
-            employee=getattr(profile, "employee", None),
-            action="비밀번호 변경",
-        )
+        audit.record(request.user, "비밀번호 변경", target=request.user, default_role=AuditEntry.SELF_ROLE)
         return success_response({"must_change_password": False, **issue_tokens(request.user)})
 
 
@@ -179,15 +166,8 @@ class Conflict(APIException):
 _TIER_NAME = dict(UserProfile.Tier.choices)
 
 
-def _audit(actor, action: str, detail: str) -> None:
-    """권한·신원 변경은 반드시 남긴다 — 나중에 「누가 그랬나」에 답해야 한다"""
-    AuditEntry.objects.create(
-        actor_id=actor.pk,
-        actor_name=actor_name_of(actor),
-        actor_role=actor_role_of(actor),
-        action=action,
-        detail=detail,
-    )
+def _audit(actor, action: str, detail: str, target) -> None:
+    audit.record(actor, action, detail, target=target)
 
 
 class AccountListView(APIView):
@@ -215,17 +195,10 @@ class AccountListView(APIView):
         if role not in grantable_roles(request.user):
             raise PermissionDenied(f"「{role}」 역할을 부여할 권한이 없습니다.")
 
-        employee = Employee.objects.filter(pk=body.validated_data["employee_id"]).first()
-        if employee is None:
-            raise NotFound("없는 직원입니다.")
-
         user, temp_password = provision.create_account(
-            employee, login_id=body.validated_data["login_id"], role=role,
+            login_id=body.validated_data["login_id"], role=role,
         )
-        _audit(
-            request.user, "접속 계정 발급",
-            f"{user.username} → {employee.employee_name} · 역할 {role}",
-        )
+        _audit(request.user, "접속 계정 발급", f"{user.username} · 역할 {role}", user)
         return Response(
             {
                 "success": True,
@@ -249,8 +222,7 @@ class AccountListView(APIView):
 
     @staticmethod
     def _visible_to(user) -> QuerySet:
-        # `profile` 만으로는 모자란다 — 직렬화가 줄마다 employee 를 따로 읽는다(N+1)
-        qs = User.objects.select_related("profile__employee").order_by("username")
+        qs = User.objects.select_related("profile").order_by("username")
         # **전부 보여 준다.** 전에는 윗등급을 목록에서 뺐는데, 그러면 최고관리자
         # 화면에서 **마스터 계정이 통째로 사라진다** — 「그 자리가 누구인지」를
         # 알 수 없고, 사람은 계정이 지워진 줄로 읽는다 (2026-10-15 보고).
@@ -258,80 +230,6 @@ class AccountListView(APIView):
         # 못 바꾸는 줄은 **칸마다** 그렇게 그린다(`canManageAccount`). 보이는
         # 것과 바꿀 수 있는 것은 다른 문제다.
         return qs
-
-
-class AccountEmployeeView(APIView):
-    """
-    PATCH /users/accounts/{id}/employee/ — 이 계정이 **누구인지** 정한다.
-
-    계정 생성(`register/`)과 다른 일이다. 계정은 관리자가 만들고, 그 계정이
-    회사의 누구인지는 HR 쪽이 안다 — 역할을 줄 수 있는 사람이 함께 정한다.
-    """
-    permission_classes = [IsAuthenticated, CanGrantRole]
-    serializer_class = AccountEmployeeSerializer
-
-    def patch(self, request: Request, pk: int) -> Response:
-        body = AccountEmployeeSerializer(data=request.data)
-        body.is_valid(raise_exception=True)
-        employee_id = body.validated_data["employee_id"]
-
-        target = get_object_or_404(User.objects.select_related("profile"), pk=pk)
-        tier_svc.require_can_manage(request.user, target)
-        self._guard_not_system(target)
-        employee = self._employee(employee_id, target)
-
-        UserProfile.objects.update_or_create(
-            user=target, defaults={"employee": employee},
-        )
-        # `select_related` 로 떠온 profile 이 캐시에 남아 있다 —
-        # 비우지 않으면 응답이 방금 바꾼 값 대신 바꾸기 전 값을 싣는다
-        target.refresh_from_db()
-        _audit(
-            request.user,
-            "계정 직원 연결" if employee else "계정 직원 연결 해제",
-            f"{target.username} → {employee.employee_name if employee else '없음'}",
-        )
-        return success_response(AccountSerializer(target).data)
-
-    @staticmethod
-    def _guard_not_system(target) -> None:
-        """
-        **시스템 관리자 계정은 직원과 연결하지 않는다.** (2026-10-11 결정)
-
-        이유가 둘이다.
-
-        1. **전권은 결재 체계 바깥이다.** 역할도 못 붙이는 계정인데
-           (`RoleAssignView._guard`) 사람 이름만 붙으면, 화면에는 그 직원이
-           모든 일을 할 수 있는 것처럼 보인다. 실제로 전권을 가진 것은
-           사람이 아니라 그 계정이다.
-        2. **한 직원은 계정 하나다**(`_employee`). 관리자 계정을 누군가에게
-           붙여 두면 그 사람의 **진짜 업무 계정을 만들 수 없다** — 붙이려는
-           순간 「이미 연결된 계정이 있다」로 막힌다.
-
-        감사 이력의 행위자는 이 계정의 경우 로그인 아이디로 남는다. 그래야
-        맞다 — 전권으로 한 일과 사람이 자기 역할로 한 일은 다른 일이다.
-        """
-        # **시스템 관리자만** 그렇다. admin · super_admin 은 사원이 등급을 받은 것이라
-        # 역할도 사원도 있다 — 거기까지 막으면 전권자가 누구인지 알 수 없다
-        if tier_svc.is_master(target):
-            raise Conflict(
-                "시스템 관리자 계정은 직원과 연결하지 않습니다. "
-                "그 사람의 업무 계정을 따로 만들어 연결해 주세요."
-            )
-
-    @staticmethod
-    def _employee(employee_id, target):
-        if employee_id is None:
-            return None
-        employee = Employee.objects.filter(pk=employee_id).first()
-        if employee is None:
-            raise NotFound("없는 직원입니다.")
-        # 한 사람이 계정 둘을 들면 감사 이력이 갈라진다 — 같은 사람의 행위가
-        # 두 아이디로 남아 「이 사람이 무엇을 했나」에 답할 수 없다
-        taken = UserProfile.objects.filter(employee=employee).exclude(user=target).first()
-        if taken is not None:
-            raise Conflict(f"{taken.user.username} 계정이 이미 이 직원과 연결돼 있습니다.")
-        return employee
 
 
 class RoleAssignView(APIView):
@@ -356,11 +254,8 @@ class RoleAssignView(APIView):
 
         target = get_object_or_404(User.objects.select_related("profile"), pk=pk)
         self._guard(request.user, target, role)
-        self._guard_is_a_person(target, role)
 
-        profile, _ = UserProfile.objects.update_or_create(
-            user=target, defaults={"role": role},
-        )
+        UserProfile.objects.update_or_create(user=target, defaults={"role": role})
         # `select_related` 로 떠온 profile 이 캐시에 남아 있다 — 비우지 않으면
         # 응답이 바꾸기 전 역할을 싣고, 화면은 그걸로 행을 갈아 끼운다
         target.refresh_from_db()
@@ -378,26 +273,11 @@ class RoleAssignView(APIView):
             _audit(
                 request.user,
                 "역할 부여" if role else "역할 회수",
-                f"{target.username} → {profile.get_role_display() if role else '없음'}",
+                f"{target.username} → {role_label(role) if role else '없음'}",
+                target,
             )
 
         return success_response(AccountSerializer(target).data)
-
-    @staticmethod
-    def _guard_is_a_person(target, role: str | None) -> None:
-        """
-        **역할은 직원에게 준다.** 계정만 있고 직원 행이 없으면 감사 이력의
-        행위자가 「누구인지 모르는 로그인 아이디」로 남는다.
-
-        회수(`role=None`)는 막지 않는다 — 막으면 잘못 준 역할을 뗄 수 없다.
-        """
-        if role is None:
-            return
-        profile = getattr(target, "profile", None)
-        if profile is None or profile.employee_id is None:
-            raise Conflict(
-                "직원과 연결되지 않은 계정입니다. 먼저 이 계정이 누구인지 정해 주세요."
-            )
 
     @staticmethod
     def _guard(actor, target, role: str | None) -> None:
@@ -443,7 +323,7 @@ class RoleAssignView(APIView):
             why = ("" if assignable_roles(target_tier)
                    else " 그 자리는 업무를 보는 자리가 아닙니다.")
             raise PermissionDenied(
-                f"「{UserProfile.Role(role).label}」 역할은 "
+                f"「{role_label(role)}」 역할은 "
                 f"{_TIER_NAME[target_tier]} 권한에 줄 수 없습니다.{why}",
             )
 
@@ -494,6 +374,7 @@ class TierAssignView(APIView):
         _audit(
             request.user, "권한 변경",
             f"{target.username} · {_TIER_NAME[before]} → {_TIER_NAME[tier]}",
+            target,
         )
         return success_response(AccountSerializer(target).data)
 
@@ -578,14 +459,9 @@ class AccountActiveView(APIView):
     PATCH /users/accounts/{id}/active/ — 계정을 잠그거나 다시 연다.
 
     **지우지 않는다.** 퇴사·휴직은 「지우는 일」이 아니라 「잠그는 일」이다.
-    잘못 잠갔으면 되돌릴 수 있어야 하고, 재입사하면 **같은 계정을 다시 연다** —
-    재채용이 같은 `Employee` 행을 그대로 쓰는 것과 같은 이유다
-    (PERMISSION_MATRIX 2.10).
+    잘못 잠갔으면 되돌릴 수 있어야 하고, 돌아온 사람에게는 **같은 계정을 다시 연다.**
 
-    **직원 연결과 역할을 건드리지 않는다.** 끊으면 다시 열었을 때 「역할은
-    있는데 누구인지 모르는 계정」이 된다 — 1.7 이 막으려던 바로 그 상태다.
-    그래서 한 직원에게 둘째 계정을 새로 만드는 길은 여전히 막혀 있고, 그게 맞다.
-    다시 여는 것이 답이기 때문이다.
+    **역할을 건드리지 않는다.** 다시 열었을 때 그대로 일할 수 있어야 한다.
 
     잠그면 **다음 요청부터** 막힌다. SimpleJWT 가 요청마다 사용자를 다시 읽어
     `is_active` 를 보므로, 남은 액세스 토큰 30분을 기다리지 않는다. 리프레시는
@@ -615,6 +491,7 @@ class AccountActiveView(APIView):
             request.user,
             "계정 다시 열기" if is_active else "계정 잠금",
             f"{target.username} · {reason}",
+            target,
         )
         return success_response(AccountSerializer(target).data)
 
@@ -638,19 +515,17 @@ class AccountDeleteView(APIView):
     **치우는 자리다.** 퇴사·이직은 잠금이고(`AccountActiveView`), 여기는
     주소를 틀리게 적어 발급한 것처럼 **애초에 없었어야 할 계정**을 없앤다.
 
-    사원은 그대로 남는다 — `User` 와 FK 가 없다. 역할·연결(`UserProfile`)만
-    따라 사라진다. 무엇이 막고 무엇이 끊기는지는 `account_delete` 에 있다.
+    역할(`UserProfile`)은 따라 사라진다. 무엇이 막고 무엇이 끊기는지는
+    `account_delete` 에 있다.
     """
     permission_classes = [IsAuthenticated, CanGrantRole]
 
     def delete(self, request: Request, pk: int) -> Response:
         target = get_object_or_404(User.objects.select_related("profile"), pk=pk)
-        # 지우기 전에 읽어 둔다 — 지운 뒤에는 누구였는지 물을 곳이 없다
-        who = getattr(getattr(target, "profile", None), "employee", None)
-        said = f"{target.username}{f' · {who}' if who else ''}"
+        said = f"{target.username} (#{target.pk})"
 
         with transaction.atomic():
             cleared = account_delete.delete_account(request.user, target)
-            _audit(request.user, "계정 삭제", f"{said} · 끊은 칸 {cleared}개")
+            _audit(request.user, "계정 삭제", f"{said} · 끊은 칸 {cleared}개", None)
 
         return success_response({"id": pk, "cleared": cleared}, "Deleted successfully.")

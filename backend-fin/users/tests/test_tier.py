@@ -19,8 +19,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from hr.models.common.audit import AuditEntry
-from hr.models.employee.employee import Employee
+from core.models.audit import AuditEntry
 from users import tier as tier_svc
 from users.models import UserProfile
 
@@ -28,14 +27,9 @@ User = get_user_model()
 Tier = UserProfile.Tier
 
 
-def who(name: str, tier=Tier.USER, role=None, active=True, person=True) -> User:
-    """`person` 은 사원 연결 — 역할을 주려면 **누구인지 먼저** 정해야 한다"""
+def who(name: str, tier=Tier.USER, role=None, active=True) -> User:
     user = User.objects.create_user(username=name, password="x", is_active=active)
-    UserProfile.objects.create(
-        user=user, role=role,
-        employee=(Employee.objects.create(employee_name=name, is_deleted=False)
-                  if person else None),
-    )
+    UserProfile.objects.create(user=user, role=role)
     tier_svc.set_tier(user, tier)
     user.refresh_from_db()
     return user
@@ -48,7 +42,7 @@ class ChainTest(APITestCase):
         self.master = who("t-master", Tier.SYSTEM_ADMIN)
         self.super_admin = who("t-super", Tier.SUPER_ADMIN)
         self.admin = who("t-admin", Tier.ADMIN)
-        self.user = who("t-user", role=UserProfile.Role.HR)
+        self.user = who("t-user", role="hr")
 
     def patch(self, actor, target, tier):
         self.client.force_authenticate(actor)
@@ -82,7 +76,7 @@ class ChainTest(APITestCase):
 
     def test_an_admin_may_still_push_someone_down_to_user(self):
         """아래로는 그대로다 — 막은 것은 자기 등급 이상뿐이다"""
-        other = who("t-other", Tier.USER, role=UserProfile.Role.HR)
+        other = who("t-other", Tier.USER, role="hr")
 
         self.assertEqual(self.patch(self.admin, other, Tier.USER).status_code, 409)
 
@@ -157,7 +151,7 @@ class FullPowerTest(APITestCase):
     def test_a_user_holds_only_their_own(self):
         from users.roles import has_role
 
-        person = who("fp-user", Tier.USER, role=UserProfile.Role.HR)
+        person = who("fp-user", Tier.USER, role="hr")
 
         self.assertTrue(has_role(person, ("hr",)))
         self.assertFalse(has_role(person, ("apr",)))
@@ -217,9 +211,9 @@ class RoleChangeAcrossTiersTest(APITestCase):
 
     def setUp(self):
         self.master = who("rc-master", Tier.SYSTEM_ADMIN)
-        self.super_admin = who("rc-super", Tier.SUPER_ADMIN, role=UserProfile.Role.REVIEWER)
-        self.admin = who("rc-admin", Tier.ADMIN, role=UserProfile.Role.HR)
-        self.user = who("rc-user", Tier.USER, role=UserProfile.Role.HR)
+        self.super_admin = who("rc-super", Tier.SUPER_ADMIN, role="rev")
+        self.admin = who("rc-admin", Tier.ADMIN, role="hr")
+        self.user = who("rc-user", Tier.USER, role="hr")
 
     def patch(self, actor, target, role="ga"):
         self.client.force_authenticate(actor)
@@ -258,13 +252,13 @@ class RoleChangeAcrossTiersTest(APITestCase):
         역할은 여전히 일을 한다 — 감사 이력의 행위자 역할로 남고, 등급을
         내리면 그게 남는 자리다. 두 축은 독립이다.
         """
-        peer = who("rc-admin2", Tier.ADMIN, role=UserProfile.Role.HR)
+        peer = who("rc-admin2", Tier.ADMIN, role="hr")
 
         res = self.patch(self.admin, peer)
 
         self.assertEqual(res.status_code, 200, res.data)
         peer.refresh_from_db()
-        self.assertEqual(peer.profile.role, UserProfile.Role.GENERAL_AFFAIRS)
+        self.assertEqual(peer.profile.role, "ga")
 
     def test_the_plain_path_still_works(self):
         self.assertEqual(self.patch(self.admin, self.user).status_code, 200)
@@ -323,27 +317,27 @@ class AssignableRoleTest(APITestCase):
         )
 
     def test_a_developer_may_take_the_all_role(self):
-        dev = who("ar-dev", Tier.DEVELOPER, role=UserProfile.Role.HR)
+        dev = who("ar-dev", Tier.DEVELOPER, role="hr")
 
-        res = self.patch(dev, UserProfile.Role.ALL)
+        res = self.patch(dev, "all")
 
         self.assertEqual(res.status_code, 200, res.data)
         dev.refresh_from_db()
-        self.assertEqual(dev.profile.role, UserProfile.Role.ALL)
+        self.assertEqual(dev.profile.role, "all")
 
     def test_an_admin_may_not(self):
         """전권이지만 화면은 한 역할씩 본다 — 직무분리를 눈으로 유지한다"""
-        boss = who("ar-admin", Tier.ADMIN, role=UserProfile.Role.HR)
+        boss = who("ar-admin", Tier.ADMIN, role="hr")
 
-        res = self.patch(boss, UserProfile.Role.ALL)
+        res = self.patch(boss, "all")
 
         self.assertEqual(res.status_code, 403)
         self.assertIn("전체", res.data["detail"])
 
     def test_a_plain_user_may_not(self):
-        person = who("ar-user", Tier.USER, role=UserProfile.Role.HR)
+        person = who("ar-user", Tier.USER, role="hr")
 
-        self.assertEqual(self.patch(person, UserProfile.Role.ALL).status_code, 403)
+        self.assertEqual(self.patch(person, "all").status_code, 403)
 
     def test_a_super_admin_takes_a_seat_role(self):
         """
@@ -355,7 +349,7 @@ class AssignableRoleTest(APITestCase):
         """
         actor = who("ar-top2", Tier.SYSTEM_ADMIN)
 
-        res = self.patch(who("ar-sup", Tier.SUPER_ADMIN), UserProfile.Role.HR,
+        res = self.patch(who("ar-sup", Tier.SUPER_ADMIN), "hr",
                          actor=actor)
 
         self.assertEqual(res.status_code, 200, res.data)
@@ -364,7 +358,7 @@ class AssignableRoleTest(APITestCase):
         """「늘 전체 권한」을 **고를 수 있는 값**으로 말한다"""
         actor = who("ar-top3", Tier.SYSTEM_ADMIN)
 
-        res = self.patch(who("ar-sup-a", Tier.SUPER_ADMIN), UserProfile.Role.ALL,
+        res = self.patch(who("ar-sup-a", Tier.SUPER_ADMIN), "all",
                          actor=actor)
 
         self.assertEqual(res.status_code, 200, res.data)
@@ -376,7 +370,7 @@ class AssignableRoleTest(APITestCase):
         """
         actor = who("ar-top4", Tier.SYSTEM_ADMIN)
 
-        for role in (UserProfile.Role.HR, UserProfile.Role.ALL):
+        for role in ("hr", "all"):
             res = self.patch(who(f"ar-sys-{role}", Tier.SYSTEM_ADMIN), role,
                              actor=actor)
 
@@ -392,18 +386,18 @@ class AssignableRoleTest(APITestCase):
         """
         from users.roles import actor_role_of
 
-        boss = who("ar-stale", Tier.SUPER_ADMIN, role=UserProfile.Role.REVIEWER)
+        boss = who("ar-stale", Tier.SUPER_ADMIN, role="rev")
 
-        self.assertEqual(boss.profile.role, UserProfile.Role.REVIEWER)
-        self.assertEqual(actor_role_of(boss), AuditEntry.ActorRole.SYSTEM)
+        self.assertEqual(boss.profile.role, "rev")
+        self.assertEqual(actor_role_of(boss), AuditEntry.SYSTEM_ROLE)
 
     def test_the_seats_still_work_everywhere(self):
         """막은 것은 「전체」뿐이다"""
         for name, t in [("ar-s1", Tier.USER), ("ar-s2", Tier.ADMIN),
                         ("ar-s3", Tier.DEVELOPER)]:
-            person = who(name, t, role=UserProfile.Role.HR)
+            person = who(name, t, role="hr")
             self.assertEqual(
-                self.patch(person, UserProfile.Role.REVIEWER).status_code, 200, t,
+                self.patch(person, "rev").status_code, 200, t,
             )
 
 
@@ -435,11 +429,11 @@ class SelfRoleTest(APITestCase):
         """
         for name, t in [("se-admin", Tier.ADMIN), ("se-dev", Tier.DEVELOPER),
                         ("se-sup", Tier.SUPER_ADMIN)]:
-            person = who(name, t, role=UserProfile.Role.HR)
+            person = who(name, t, role="hr")
             self.client.force_authenticate(person)
             res = self.client.patch(
                 f"/users/accounts/{person.pk}/role/",
-                {"role": UserProfile.Role.REVIEWER}, format="json",
+                {"role": "rev"}, format="json",
             )
             self.assertEqual(res.status_code, 200, f"{t}: {res.data}")
 
@@ -451,13 +445,13 @@ class SelfRoleTest(APITestCase):
         누르는 자리라, 남기면 「역할 부여」 줄이 처리 이력을 뒤덮어 **남의
         역할을 바꾼 진짜 기록이 묻힌다.**
         """
-        person = who("se-noaudit", Tier.ADMIN, role=UserProfile.Role.HR)
+        person = who("se-noaudit", Tier.ADMIN, role="hr")
         before = AuditEntry.objects.count()
 
         self.client.force_authenticate(person)
         res = self.client.patch(
             f"/users/accounts/{person.pk}/role/",
-            {"role": UserProfile.Role.REVIEWER}, format="json",
+            {"role": "rev"}, format="json",
         )
 
         self.assertEqual(res.status_code, 200, res.data)
@@ -466,13 +460,13 @@ class SelfRoleTest(APITestCase):
     def test_changing_someone_elses_role_still_leaves_one(self):
         """남을 세운 것은 남는다 — 「누가 누구를 세웠나」가 사라지면 안 된다"""
         boss = who("se-boss", Tier.SUPER_ADMIN)
-        person = who("se-target", Tier.USER, role=UserProfile.Role.HR)
+        person = who("se-target", Tier.USER, role="hr")
         before = AuditEntry.objects.count()
 
         self.client.force_authenticate(boss)
         res = self.client.patch(
             f"/users/accounts/{person.pk}/role/",
-            {"role": UserProfile.Role.REVIEWER}, format="json",
+            {"role": "rev"}, format="json",
         )
 
         self.assertEqual(res.status_code, 200, res.data)
@@ -483,45 +477,45 @@ class SelfRoleTest(APITestCase):
         ★ 이 시험이 푼 이유 그 자체다. 관리자가 하나뿐인데 역할이 `hr` 이면,
         전에는 그 사람이 HR 화면만 보며 갇혔다.
         """
-        alone = who("se-alone", Tier.ADMIN, role=UserProfile.Role.HR)
+        alone = who("se-alone", Tier.ADMIN, role="hr")
 
         self.client.force_authenticate(alone)
         res = self.client.patch(
             f"/users/accounts/{alone.pk}/role/",
-            {"role": UserProfile.Role.APPROVER}, format="json",
+            {"role": "apr"}, format="json",
         )
 
         self.assertEqual(res.status_code, 200, res.data)
         alone.refresh_from_db()
-        self.assertEqual(alone.profile.role, UserProfile.Role.APPROVER)
+        self.assertEqual(alone.profile.role, "apr")
 
     def test_changing_your_role_does_not_lock_you_out(self):
         """
         바꾼 **뒤에도** 역할 부여 화면이 열려야 한다. 안 열리면 되돌릴
         길이 없고, 그게 원래 막아 뒀던 이유다.
         """
-        person = who("se-back", Tier.ADMIN, role=UserProfile.Role.HR)
+        person = who("se-back", Tier.ADMIN, role="hr")
         self.client.force_authenticate(person)
         self.client.patch(
             f"/users/accounts/{person.pk}/role/",
-            {"role": UserProfile.Role.SECURITY}, format="json",
+            {"role": "sec"}, format="json",
         )
 
         back = self.client.patch(
             f"/users/accounts/{person.pk}/role/",
-            {"role": UserProfile.Role.HR}, format="json",
+            {"role": "hr"}, format="json",
         )
 
         self.assertEqual(back.status_code, 200, back.data)
 
     def test_a_plain_user_still_cannot(self):
         """등급이 `user` 면 자기 것이라도 못 바꾼다 — 세우는 일은 등급의 일이다"""
-        person = who("se-plain", Tier.USER, role=UserProfile.Role.HR)
+        person = who("se-plain", Tier.USER, role="hr")
 
         self.client.force_authenticate(person)
         res = self.client.patch(
             f"/users/accounts/{person.pk}/role/",
-            {"role": UserProfile.Role.REVIEWER}, format="json",
+            {"role": "rev"}, format="json",
         )
 
         self.assertEqual(res.status_code, 403)
@@ -551,5 +545,5 @@ class RoleOrderTest(APITestCase):
 
         got = assignable_roles(Tier.DEVELOPER)
 
-        self.assertEqual(got[0], UserProfile.Role.ALL)
+        self.assertEqual(got[0], "all")
         self.assertEqual(tuple(got[1:]), SEAT_ROLES)

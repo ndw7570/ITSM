@@ -9,19 +9,18 @@
 
 여는 법은 뷰에 `allowed_roles` 를 선언하는 것 하나뿐이다.
 
-    class PositionViewSet(BaseCommonViewSet):
-        allowed_roles = {"list": ALL_ROLES, "retrieve": ALL_ROLES, "*": ("hr",)}
+    class TicketViewSet(BaseCommonViewSet):
+        allowed_roles = {"list": ALL_ROLES, "retrieve": ALL_ROLES, "*": ("editor",)}
 
 키는 ViewSet 이면 `action`(`list` · `create` · 커스텀 액션명), 그 밖의 APIView 면
 HTTP 메서드 소문자(`get` · `post` · `patch`)다. `*` 는 나머지 전부.
 """
+from django.conf import settings
 from rest_framework.permissions import BasePermission
 
 from users.roles import has_role
 
-# 로그인한 모든 역할. 조회를 전 역할에 열어 두는 자리에 쓴다 —
-# 드롭다운이 조직·직책을 읽기 때문에 하나라도 막으면 화면이 빈다
-ALL_ROLES = ("hr", "rev", "apr", "sec", "ga")
+ALL_ROLES = tuple(settings.ROLES)
 
 # 아무도 못 지나간다. 「아직 역할을 못 정했다」를 열어 두는 것으로 때우지 않기 위해 둔다
 NO_ONE: tuple[str, ...] = ()

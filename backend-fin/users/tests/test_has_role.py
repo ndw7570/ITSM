@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from users.models import UserProfile
-from users.roles import grantable_roles, has_role
+from users.roles import grantable_roles, has_role, role_choices
 from users.tier import grantable_tiers
 
 User = get_user_model()
@@ -30,10 +30,10 @@ def user(role=None, tier=UserProfile.Tier.USER) -> User:
 
 class HasRoleTest(TestCase):
     def test_matching_role_passes(self):
-        self.assertTrue(has_role(user(UserProfile.Role.REVIEWER), ("rev",)))
+        self.assertTrue(has_role(user("rev"), ("rev",)))
 
     def test_other_role_is_blocked(self):
-        self.assertFalse(has_role(user(UserProfile.Role.HR), ("rev",)))
+        self.assertFalse(has_role(user("hr"), ("rev",)))
 
     def test_no_role_is_blocked(self):
         """로그인은 됐지만 아직 역할을 못 받은 계정. 열어 주면 전 직원 정보를 읽는다"""
@@ -53,7 +53,7 @@ class HasRoleTest(TestCase):
         self.assertTrue(has_role(user(tier=UserProfile.Tier.ADMIN), ()))
 
     def test_nobody_else_passes_an_empty_table(self):
-        self.assertFalse(has_role(user(UserProfile.Role.HR), ()))
+        self.assertFalse(has_role(user("hr"), ()))
 
     def test_anonymous_is_blocked(self):
         from django.contrib.auth.models import AnonymousUser
@@ -80,15 +80,15 @@ class GrantChainTest(TestCase):
         return u
 
     def test_a_role_without_a_tier_grants_nothing(self):
-        for role in (UserProfile.Role.APPROVER, UserProfile.Role.REVIEWER,
-                     UserProfile.Role.HR):
+        for role in ("apr", "rev",
+                     "hr"):
             self.assertEqual(grantable_roles(self.who(f"c-{role}", role)), (), role)
 
     def test_an_admin_grants_every_role(self):
         """주는 쪽의 자격이다 — **받는 쪽이 받을 수 있나**는 따로 본다"""
         boss = self.who("c-admin", tier=UserProfile.Tier.ADMIN)
 
-        for role in UserProfile.Role.values:
+        for role, _ in role_choices():
             self.assertIn(role, grantable_roles(boss), role)
 
     def test_the_all_role_goes_to_the_two_upper_working_tiers(self):
@@ -105,9 +105,9 @@ class GrantChainTest(TestCase):
         from users.roles import assignable_roles
 
         for t in (UserProfile.Tier.DEVELOPER, UserProfile.Tier.SUPER_ADMIN):
-            self.assertIn(UserProfile.Role.ALL, assignable_roles(t), t)
+            self.assertIn("all", assignable_roles(t), t)
         for t in (UserProfile.Tier.USER, UserProfile.Tier.ADMIN):
-            self.assertNotIn(UserProfile.Role.ALL, assignable_roles(t), t)
+            self.assertNotIn("all", assignable_roles(t), t)
 
     def test_a_system_admin_receives_no_role(self):
         """

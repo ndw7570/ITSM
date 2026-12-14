@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from hr.models.common.audit import AuditEntry
+from core.models.audit import AuditEntry
 from users.models import UserProfile
 from users.provision import TEMP_PASSWORD_DAYS
 
@@ -40,7 +40,7 @@ class WhoMayResetTest(TestCase):
 
     def setUp(self):
         super().setUp()
-        self.target = actor("target", role=UserProfile.Role.HR)
+        self.target = actor("target", role="hr")
 
     def ok(self, tier):
         return client_as(actor(f"a{tier}", tier=tier)).post(url(self.target)).status_code
@@ -66,7 +66,7 @@ class WhoMayResetTest(TestCase):
         역할은 보지 않는다. 비밀번호 재발급은 **그 계정으로 들어갈 수 있게 되는
         일**이라 결재선의 어느 자리냐와 무관하다.
         """
-        hr = actor("hr-only", tier=UserProfile.Tier.USER, role=UserProfile.Role.HR)
+        hr = actor("hr-only", tier=UserProfile.Tier.USER, role="hr")
         self.assertEqual(client_as(hr).post(url(self.target)).status_code, 403)
 
     def test_anonymous_may_not(self):
@@ -77,7 +77,7 @@ class ResetTest(TestCase):
     def setUp(self):
         super().setUp()
         self.boss = actor("boss", tier=UserProfile.Tier.SYSTEM_ADMIN)
-        self.target = actor("t", role=UserProfile.Role.HR)
+        self.target = actor("t", role="hr")
 
     def reset(self):
         return client_as(self.boss).post(url(self.target))

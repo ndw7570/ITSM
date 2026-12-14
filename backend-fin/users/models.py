@@ -3,7 +3,7 @@ from django.db import models
 
 class UserProfile(models.Model):
     """
-    로그인 계정의 역할과 직원 연결.
+    로그인 계정의 역할과 등급.
 
     Django Group 을 쓰지 않는 이유 — Group 은 여러 개가 붙는 구조라
     「역할은 하나」를 DB 가 보장하지 못한다.
@@ -40,44 +40,17 @@ class UserProfile(models.Model):
         DEVELOPER = "developer", "개발자"
         SYSTEM_ADMIN = "master", "시스템 관리자"
 
-    class Role(models.TextChoices):
-        """
-        결재선의 자리 하나. **`ALL` 만 자리가 아니다.**
-
-        `ALL`(전체)은 「모든 역할의 화면을 한꺼번에 본다」는 뜻이고, **개발자
-        권한에만** 붙는다. 한때 같은 모양의 「전체 권한」 역할이 모든 계정에
-        열려 있었고, 그래서 **같은 발령을 혼자 검토하고 승인**할 수 있었다
-        (2026-10-14 에 지웠다).
-
-        지금 다시 두는 이유는 다르다 — 권한은 이미 등급이 정하므로 이 값은
-        **화면을 가리지 않는다**는 뜻뿐이다. 관리자에게 주지 않는 것도 그래서다.
-        관리자는 전권이지만 화면은 한 역할씩 보게 해서 **직무분리를 눈으로
-        유지한다** (2026-10-16 결정).
-        """
-        HR = "hr", "인사담당"
-        REVIEWER = "rev", "검토자"
-        APPROVER = "apr", "승인자"
-        SECURITY = "sec", "보안담당"
-        GENERAL_AFFAIRS = "ga", "총무담당"
-        ALL = "all", "전체"
-
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile",
     )
     # 기본값을 두지 않는다 — 지정을 깜빡한 계정이 권한을 얻으면 안 된다
-    role = models.CharField(max_length=10, null=True, blank=True, choices=Role.choices)
+    role = models.CharField(max_length=20, null=True, blank=True)
     # 등급은 반대다 — **기본값이 있어야 한다.** 비어 있으면 「등급 없음」이라는
     # 넷째 상태가 생기고, 판정하는 자리마다 그걸 어느 쪽으로 볼지 갈린다
     tier = models.CharField(
         max_length=20, null=False, default=Tier.USER,
         choices=Tier.choices, db_comment="권한등급",
     )
-    # 감사 이력에 「kim.cs」가 아니라 「김철수」가 남게 하려면 필요하다
-    employee = models.ForeignKey(
-        "hr.Employee", on_delete=models.SET_NULL, null=True, blank=True,
-        db_column="employee_id", related_name="user_profiles",
-    )
-
     # ── 임시 비밀번호 ────────────────────────────────────────────────
     # HR 이 접속 계정을 발급하면 서버가 임시 비밀번호를 만들어 **한 번만** 보여
     # 준다. 원문은 어디에도 남지 않는다 — 해시만 있고, 잊으면 재발급이다.

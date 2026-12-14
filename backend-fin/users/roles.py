@@ -4,17 +4,17 @@
 두 곳에 따로 두면 기본값이 갈라진다 — 실제로 갈라져 있었다.
 MeSerializer 는 역할 없는 계정을 「본인」으로, _actor_role 은 「인사담당」으로 봤다.
 """
-from hr.models.common.audit import AuditEntry
+from django.conf import settings
+
+from core.models.audit import AuditEntry
 from users import tier
-from users.models import UserProfile
 
-Role = UserProfile.Role
+ROLE_ALL = "all"
 
-#: **결재선의 자리**만. `Role.ALL`(전체)은 자리가 아니라 「화면을 안 가린다」는
+#: **결재선의 자리**만. `ROLE_ALL`(전체)은 자리가 아니라 「화면을 안 가린다」는
 #: 뜻이라 여기 넣지 않는다 — 뷰의 `allowed_roles` 가 이 값을 「아무 자리나」로
 #: 읽으므로, 자리 아닌 값이 섞이면 뜻이 흐려진다.
-SEAT_ROLES = (Role.HR, Role.REVIEWER, Role.APPROVER,
-              Role.SECURITY, Role.GENERAL_AFFAIRS)
+SEAT_ROLES = tuple(settings.ROLES)
 ALL_ROLES = SEAT_ROLES
 
 
@@ -48,7 +48,7 @@ def assignable_roles(target_tier: str) -> tuple[str, ...]:
     # **「전체」가 맨 앞이다.** 화면이 이 차례 그대로 드롭다운을 그리므로
     # (`lib/roles.ts` 의 `assignableRoles`) 한쪽만 바꾸면 두 목록이 갈린다
     if target_tier in (_P.Tier.SUPER_ADMIN, _P.Tier.DEVELOPER):
-        return (Role.ALL, *SEAT_ROLES)
+        return (ROLE_ALL, *SEAT_ROLES)
     return SEAT_ROLES
 
 
@@ -102,11 +102,8 @@ def has_role(user, allowed) -> bool:
 
 
 def actor_name_of(user) -> str:
-    """감사 이력에 남길 이름. 직원이 연결돼 있으면 실명을 쓴다"""
-    profile = getattr(user, "profile", None)
-    if profile and profile.employee_id:
-        return profile.employee.employee_name
-    return getattr(user, "username", "") or "system"
+    full_name = user.get_full_name() if hasattr(user, "get_full_name") else ""
+    return full_name or getattr(user, "username", "") or "system"
 
 
 def actor_role_of(user, *, default: str | None = None) -> str:
@@ -121,21 +118,21 @@ def actor_role_of(user, *, default: str | None = None) -> str:
     나중에 아무것도 답해 주지 않기 때문이다.
 
     `default` 는 **결재가 아닌 일**을 위한 문이다. 비밀번호 변경처럼 역할을
-    받기 전에도 해야 하는 본인 작업은 `ActorRole.CANDIDATE`(본인)로 남긴다.
+    받기 전에도 해야 하는 본인 작업은 `AuditEntry.SELF_ROLE`(본인)로 남긴다.
     부르는 쪽이 적어 넣어야 하므로, 실수로 결재 이력이 역할 없이 남지 않는다.
     """
     # 적을 자리 이름이 없으면 전권으로 한 일로 남긴다 — 늘 전체인 자리이거나,
     # 역할이 비었거나, 「전체」를 고른 경우다
     if holds_every_role(user):
-        return AuditEntry.ActorRole.SYSTEM
-    if tier.has_full_power(user) and role_of(user) in (None, Role.ALL):
-        return AuditEntry.ActorRole.SYSTEM
+        return AuditEntry.SYSTEM_ROLE
+    if tier.has_full_power(user) and role_of(user) in (None, ROLE_ALL):
+        return AuditEntry.SYSTEM_ROLE
     role = role_of(user)
     if role is None:
         if default is not None:
             return default
         raise ValueError("역할이 없는 계정의 행위는 기록할 수 없습니다")
-    return AuditEntry.ActorRole(role)
+    return role
 
 
 def grantable_roles(user) -> tuple[str, ...]:
@@ -150,4 +147,12 @@ def grantable_roles(user) -> tuple[str, ...]:
       `assignable_roles(받는쪽 등급)` 가 따로 본다. 둘을 한 함수로 합치면
       주는 사람과 받는 사람의 조건이 섞여서 어느 쪽 때문에 막혔는지 모른다.
     """
-    return (*SEAT_ROLES, Role.ALL) if tier.has_full_power(user) else ()
+    return (*SEAT_ROLES, ROLE_ALL) if tier.has_full_power(user) else ()
+
+
+def role_choices() -> list[tuple[str, str]]:
+    return [*settings.ROLES.items(), (ROLE_ALL, "전체")]
+
+
+def role_label(role: str | None) -> str:
+    return dict(role_choices()).get(role, role or "")

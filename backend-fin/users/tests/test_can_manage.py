@@ -36,14 +36,12 @@ class HigherTierIsUntouchableTest(APITestCase):
         res = self.as_actor(self.admin).delete(f"/users/accounts/{self.super_admin.pk}/")
         self.assertEqual(res.status_code, 403)
 
-    def test_admin_cannot_relink_super_admin_employee(self):
-        before = self.super_admin.profile.employee_id
+    def test_admin_cannot_change_super_admin_role(self):
         res = self.as_actor(self.admin).patch(
-            f"/users/accounts/{self.super_admin.pk}/employee/",
-            {"employee_id": None}, format="json",
+            f"/users/accounts/{self.super_admin.pk}/role/", {"role": "rev"}, format="json",
         )
         self.assertEqual(res.status_code, 403)
-        self.assertEqual(UserProfile.objects.get(user=self.super_admin).employee_id, before)
+        self.assertIsNone(UserProfile.objects.get(user=self.super_admin).role)
 
     def test_same_tier_is_still_allowed(self):
         res = self.as_actor(self.admin).patch(

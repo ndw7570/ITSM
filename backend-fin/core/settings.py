@@ -65,11 +65,20 @@ INSTALLED_APPS = [
     "django_filters",
     "corsheaders",
     "users",
-    "hr",
     'drf_spectacular',
     'drf_spectacular_sidecar',
     "core",
 ]
+
+ROLES = {
+    "hr": "인사담당",
+    "rev": "검토자",
+    "apr": "승인자",
+    "sec": "보안담당",
+    "ga": "총무담당",
+}
+
+ACCOUNT_DECISION_COLUMNS: dict[str, str] = {}
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

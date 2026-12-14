@@ -3,6 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
 from users.models import UserProfile
+from users.roles import role_label
 
 
 class UserProfileInline(admin.StackedInline):
@@ -19,7 +20,7 @@ class UserWithProfileAdmin(UserAdmin):
     @admin.display(description="역할")
     def _role(self, obj):
         profile = getattr(obj, "profile", None)
-        return profile.get_role_display() if profile and profile.role else "—"
+        return role_label(profile.role) if profile and profile.role else "—"
 
 
 admin.site.unregister(User)

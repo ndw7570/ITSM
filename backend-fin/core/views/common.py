@@ -6,6 +6,7 @@ from rest_framework import viewsets
 from core.mixins.query_mixins import RetrieveDetailSwitchMixin
 from core.mixins.pagination import PaginationMixin
 from .response import success_response
+from core import audit
 from rest_framework.decorators import action
 from core.constants.soft_delete import SOFT_DELETE_MODE_PARAM
 
@@ -49,15 +50,7 @@ class SoftDeleteViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
 
         self.perform_destroy(instance)
-        # **지운 것도 이력에 남는다.** 전이는 다 남는데 삭제만 안 탔다 —
-        # 되살리기가 생긴 지금은 더 나쁘다. 되살릴지 판단하려면 왜 지웠는지를
-        # 알아야 한다 (QA 발견 13번). 동반 삭제하는 뷰는 자기 자리에서 부른다.
-        #
-        # 여기서 늦게 들여온다 — `core` 가 `hr` 를 위에서 끌어오면 층이 뒤집히고
-        # 앱 로딩 순서에 따라 순환 import 가 난다
-        from hr.services import delete_audit
-
-        delete_audit.record(request, instance)
+        audit.record(request.user, f"{instance._meta.verbose_name} 삭제", str(instance), target=instance)
         return success_response({'id': instance.pk}, 'Deleted successfully.')
 
 
@@ -133,13 +126,3 @@ class BaseCommonViewSet(PaginationMixin, RetrieveDetailSwitchMixin, SoftDeleteVi
         #     # },
         #     "results": serializer.data,
         # })
-
-
-ALL_ROLES = ("hr", "rev", "apr", "sec", "ga")
-
-class MasterDataViewSet(BaseCommonViewSet):
-    """드롭다운이 쓰는 마스터. 모두가 읽고 HR 만 고친다"""
-    allowed_roles = {
-        "list": ALL_ROLES, "retrieve": ALL_ROLES,
-        "*": ("hr",),
-    }

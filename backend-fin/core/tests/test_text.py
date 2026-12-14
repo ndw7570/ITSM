@@ -52,8 +52,8 @@ class InRealMessagesTest(SimpleTestCase):
         import pathlib
 
         bad = []
-        for path in pathlib.Path("hr").rglob("*.py"):
-            if "migrations" in path.parts or "tests" in path.parts:
+        for path in (p for app in ("core", "users") for p in pathlib.Path(app).rglob("*.py")):
+            if "migrations" in path.parts or "tests" in path.parts or path == pathlib.Path("core/text.py"):
                 continue
             text = path.read_text(encoding="utf-8")
             for form in ("이(가)", "을(를)", "은(는)", "과(와)"):

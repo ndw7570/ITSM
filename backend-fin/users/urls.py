@@ -6,7 +6,6 @@ from .views import (
     AccountActiveView,
     AccountDeleteView,
     TierAssignView,
-    AccountEmployeeView,
     AccountListView,
     MeView,
     PasswordChangeView,
@@ -35,5 +34,4 @@ urlpatterns = [
     path("accounts/<int:pk>/password/reset/",
          PasswordResetView.as_view(), name="account-password-reset"),
     # 「이 계정이 누구인가」. 역할보다 먼저 정해야 한다
-    path("accounts/<int:pk>/employee/", AccountEmployeeView.as_view(), name="account-employee"),
 ]

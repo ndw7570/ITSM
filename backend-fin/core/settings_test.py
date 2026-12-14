@@ -12,3 +12,7 @@ DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memor
 SILENCED_SYSTEM_CHECKS = ["fields.W163"]
 
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+INSTALLED_APPS = [*INSTALLED_APPS, "core.tests.fixture_app"]
+
+ACCOUNT_DECISION_COLUMNS = {"fixture_app.Decision.approved_by": "결재 승인"}
