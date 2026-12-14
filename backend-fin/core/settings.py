@@ -101,6 +101,9 @@ REST_FRAMEWORK = {
         # 화면이 칸을 벗어날 때마다 저장해서 기본정보 한 장에 수십 건이 나간다
         "portal_card": "120/min",
     },
+    # throttle 이 클라이언트 IP 를 식별하려면 프록시 단수를 알려줘야 한다.
+    # 없으면 모든 요청이 nginx IP 하나로 집계되어 한 사람이 한도를 쓰면 전원이 막힌다.
+    "NUM_PROXIES": 1,
 }
 
 MIDDLEWARE = [
@@ -323,7 +326,3 @@ if not DEBUG:
 
 # nginx 뒤에서 https 여부를 판단하는 근거. 없으면 SECURE_SSL_REDIRECT 와 겹쳐 무한 리다이렉트가 난다.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-
-# throttle 이 클라이언트 IP 를 식별하려면 프록시 단수를 알려줘야 한다.
-# 없으면 모든 요청이 nginx IP 하나로 집계되어 한 사람이 한도를 쓰면 전원이 막힌다.
-NUM_PROXIES = 1
