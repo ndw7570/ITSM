@@ -2,9 +2,12 @@ from django.db import models
 
 from basis.crypto import BlindIndexField, EncryptedField
 from basis.models import SoftDeleteModel, alive_unique
+from basis.transitions import TransitionMixin
 
 
-class Note(SoftDeleteModel):
+class Note(TransitionMixin, SoftDeleteModel):
+    TRANSITIONS = {"draft": {"submitted"}, "submitted": {"approved", "draft"}, "approved": set()}
+
     title = models.CharField(max_length=200)
     status = models.CharField(max_length=20, default="draft")
     rrn = EncryptedField(null=True, blank=True)
