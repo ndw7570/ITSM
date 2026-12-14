@@ -30,7 +30,7 @@ from users.views import ThrottledTokenObtainPairView
 from django.urls import path
 
 urlpatterns = [
-    path("admin", admin.site.urls),
+    path("admin/", admin.site.urls),
     # 마운트 지점에 슬래시를 둔다. 하위 경로가 '/' 로 시작하면 Django 가 W002 를 낸다
     path("api/hr/", include("hr.urls"),),
 

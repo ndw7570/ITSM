@@ -35,7 +35,7 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 #:
 #: ``/admin`` 은 **체계를 운영하는 자리 그 자체**라 막지 않는다. 거기서 한 일은
 #: Django 가 `LogEntry` 로 남긴다.
-OPEN_PREFIXES = ("/users/", "/admin")
+OPEN_PREFIXES = ("/users/", "/admin/")
 
 WHY = (
     "시스템 관리자 계정은 권한 부여와 조회만 할 수 있습니다. "
