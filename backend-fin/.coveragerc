@@ -1,0 +1,20 @@
+# 커버리지는 「우리가 쓴 코드」만 센다.
+# 마이그레이션·설정·일회성 스크립트를 섞으면 숫자가 실제 품질과 무관해진다.
+[run]
+source = core,hr,users
+omit =
+    */migrations/*
+    */tests/*
+    */__pycache__/*
+    core/settings.py
+    core/wsgi.py
+    core/asgi.py
+    manage.py
+    scripts/*
+    core/tasks/*
+
+[report]
+show_missing = True
+skip_covered = False
+# 이 밑으로 내려가면 실패한다 — ECC 기준(testing.md)
+fail_under = 80
