@@ -74,7 +74,7 @@ INSTALLED_APPS = [
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "users.auth.TempPasswordGateAuthentication",
     ],
     # 기본은 막는 것이고, 뷰가 allowed_roles 로 열어 준다.
     # 반대로 하면(필요한 곳에만 붙이면) 새 뷰가 무방비로 태어나고 빠뜨려도

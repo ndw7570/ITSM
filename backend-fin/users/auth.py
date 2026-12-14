@@ -1,9 +1,23 @@
 from django.contrib.auth import get_user_model
+from rest_framework.exceptions import PermissionDenied
+from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.utils import get_md5_hash_password
+
+class TempPasswordGateAuthentication(JWTAuthentication):
+
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is None:
+            return None
+        profile = getattr(result[0], "profile", None)
+        view = getattr(getattr(request.resolver_match, "func", None), "view_class", None)
+        if profile is not None and profile.must_change_password and not getattr(view, "open_with_temp_password", False):
+            raise PermissionDenied("임시 비밀번호를 먼저 바꿔 주세요.", code="password_change_required")
+        return result
 
 
 def issue_tokens(user) -> dict:

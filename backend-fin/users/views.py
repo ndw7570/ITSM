@@ -61,6 +61,7 @@ class MeView(APIView):
     역할이 없는 계정도 호출할 수 있어야 한다 — 「역할이 지정되지 않았습니다」를
     화면에 띄우려면 자기 상태를 물어볼 길이 있어야 한다.
     """
+    open_with_temp_password = True
     permission_classes = [IsAuthenticated]
     serializer_class = MeSerializer  # drf-spectacular 가 스키마를 만들 근거
 
@@ -75,6 +76,7 @@ class PasswordChangeView(APIView):
     **역할을 보지 않는다.** 역할이 없는 계정도, 임시 비밀번호로 막 들어온
     계정도 여기는 지나야 한다 — 막으면 바꿀 길이 없어진다.
     """
+    open_with_temp_password = True
     permission_classes = [IsAuthenticated]
     serializer_class = PasswordChangeSerializer
 
@@ -104,6 +106,7 @@ class PasswordChangeView(APIView):
 
 
 class LogoutView(APIView):
+    open_with_temp_password = True
     permission_classes = [IsAuthenticated]
     serializer_class = LogoutSerializer
 
