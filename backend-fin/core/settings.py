@@ -10,7 +10,6 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 
-import sys
 from pathlib import Path
 import environ
 from datetime import timedelta
@@ -199,17 +198,6 @@ DATABASES = {
     "default": env.db("DATABASE_URL"),
 }
 
-# 테스트는 로컬 SQLite 로 돈다.
-#
-# 개발 DB 는 공용 원격이고 역할의 search_path 가 새로 만든 테스트 DB 에는 없어
-# 테스트 DB 생성 자체가 막힌다. 그걸 뚫자고 공용 서버를 건드릴 일이 아니고,
-# 테스트가 남의 개발 DB 에 붙는 것도 바람직하지 않다.
-if "test" in sys.argv:
-    DATABASES["default"] = {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}
-    # 모델마다 db_comment 를 달아 두었는데 SQLite 가 이를 모른다. 컬럼당 한 줄씩
-    # 357 개가 쏟아져 정작 봐야 할 실패가 묻힌다
-    SILENCED_SYSTEM_CHECKS = ["fields.W163"]
-
 # throttle 카운터 저장소.
 # LocMemCache 는 프로세스마다 카운터가 따로 생겨 워커 수만큼 한도가 늘어난다.
 CACHES = {
@@ -218,17 +206,6 @@ CACHES = {
         "LOCATION": env("REDIS_URL", default="redis://127.0.0.1:6379/1"),
     }
 }
-
-# 테스트는 메모리 캐시를 쓴다.
-#
-# 스로틀 카운터가 캐시에 쌓이는데, 운영 Redis 를 그대로 쓰면 **테스트가 실행
-# 횟수에 따라 깨진다** — 전체 스위트를 몇 번 돌리면 시간당 한도를 소진해
-# 그다음부터 429 가 난다. 원인이 코드에 없어서 찾는 데 한참 걸린다.
-# 지우는 것으로 때울 수도 없다. 같은 Redis 를 쓰는 남의 카운터까지 지운다.
-if "test" in sys.argv:
-    CACHES = {
-        "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
-    }
 
 # Password validation
 # https://docs.djangoproject.com/en/5.0/ref/settings/#auth-password-validators
