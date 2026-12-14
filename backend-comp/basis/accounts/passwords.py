@@ -38,4 +38,5 @@ def set_password(user, raw: str, *, temporary: bool, field: str = "new") -> None
     user.temp_password_until = now + timedelta(days=setting("TEMP_PASSWORD_DAYS", 7)) if temporary else None
     user.token_generation += 1
     user.save(update_fields=["password", "password_changed_at", "temp_password_until", "token_generation"])
-    PasswordHistory.objects.create(user=user, password_hash=user.password)
+    if not temporary:
+        PasswordHistory.objects.create(user=user, password_hash=user.password)

@@ -55,6 +55,7 @@ class AccountCommand(Command):
     abstract = True
     model = User
     output = AccountOutput
+    scope_action = "account.read"
     audit_fields = ACCOUNT_AUDIT_FIELDS
 
 

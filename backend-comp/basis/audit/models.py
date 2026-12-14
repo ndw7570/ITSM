@@ -18,6 +18,9 @@ class AppendOnlyQuerySet(models.QuerySet):
     def bulk_update(self, *args, **kwargs):
         raise Denied("audit_append_only", _APPEND_ONLY)
 
+    def _raw_delete(self, using):
+        raise Denied("audit_append_only", _APPEND_ONLY)
+
 
 class AuditEntry(models.Model):
     at = models.DateTimeField(default=clock.now, editable=False)
@@ -34,6 +37,7 @@ class AuditEntry(models.Model):
 
     class Meta:
         ordering = ["-at", "-id"]
+        base_manager_name = "objects"
         indexes = [models.Index(fields=["target_type", "target_id"]), models.Index(fields=["action"])]
 
     def save(self, *args, **kwargs):

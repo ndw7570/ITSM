@@ -11,7 +11,7 @@ class Note(TransitionMixin, SoftDeleteModel):
     title = models.CharField(max_length=200)
     status = models.CharField(max_length=20, default="draft")
     rrn = EncryptedField(null=True, blank=True)
-    rrn_index = BlindIndexField(source="rrn")
+    rrn_index = BlindIndexField(source="rrn", normalize="digits")
 
     soft_cascade = ("comments",)
 

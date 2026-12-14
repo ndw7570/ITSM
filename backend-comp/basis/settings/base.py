@@ -36,8 +36,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "basis.errors.exception_handler",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
-    "NUM_PROXIES": 1,
-    "DEFAULT_THROTTLE_RATES": {"login": "5/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "5/min", "login_user": "5/min"},
 }
 
 SIMPLE_JWT = {

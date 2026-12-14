@@ -46,7 +46,9 @@ def decrypt(stored: str) -> str:
     return AESGCM(keys[version]).decrypt(blob[:_NONCE_BYTES], blob[_NONCE_BYTES:], version.encode()).decode()
 
 
-def index_of(plain: str) -> str:
+def index_of(plain: str, normalize: str | None = None) -> str:
+    if normalize is not None:
+        plain = NORMALIZERS[normalize](plain)
     key = _decode_key(setting("INDEX_KEY"), "INDEX_KEY")
     return hmac.new(key, plain.encode(), hashlib.sha256).hexdigest()
 
@@ -63,9 +65,15 @@ class EncryptedField(models.TextField):
         return encrypt(str(value))
 
 
+NORMALIZERS = {"digits": lambda value: re.sub(r"\D", "", value)}
+
+
 class BlindIndexField(models.CharField):
-    def __init__(self, *args, source: str, **kwargs):
+    def __init__(self, *args, source: str, normalize: str | None = None, **kwargs):
+        if normalize is not None and normalize not in NORMALIZERS:
+            raise ImproperlyConfigured(f"모르는 정규화: {normalize}")
         self.source = source
+        self.normalize = normalize
         kwargs.setdefault("max_length", 64)
         kwargs.setdefault("null", True)
         kwargs.setdefault("blank", True)
@@ -75,11 +83,13 @@ class BlindIndexField(models.CharField):
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
         kwargs["source"] = self.source
+        if self.normalize is not None:
+            kwargs["normalize"] = self.normalize
         return name, path, args, kwargs
 
     def pre_save(self, model_instance, add):
         plain = getattr(model_instance, self.source)
-        value = index_of(str(plain)) if plain not in (None, "") else None
+        value = index_of(str(plain), self.normalize) if plain not in (None, "") else None
         setattr(model_instance, self.attname, value)
         return value
 

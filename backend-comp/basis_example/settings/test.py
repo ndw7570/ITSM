@@ -1,5 +1,5 @@
 from basis.settings.base import *  # noqa: F401,F403
-from basis.settings.base import INSTALLED_APPS, require_local_database
+from basis.settings.base import INSTALLED_APPS, REST_FRAMEWORK, require_local_database
 
 SECRET_KEY = "test-only-not-secret-padding-to-64-bytes-0123456789abcdef"
 DEBUG = False
@@ -16,3 +16,4 @@ BASIS = {
     "INDEX_KEY": "aWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWk=",
 }
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+REST_FRAMEWORK = {**REST_FRAMEWORK, "NUM_PROXIES": 1}

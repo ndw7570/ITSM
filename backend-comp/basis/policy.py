@@ -66,7 +66,7 @@ def _password_block(actor, rule: Rule) -> Denied | None:
     return None
 
 
-def _rule_for(actor, action: str) -> Rule:
+def require(actor, action: str) -> Rule:
     if actor is None or not getattr(actor, "is_authenticated", False) or not actor.is_active:
         raise Denied("unauthenticated", "로그인이 필요합니다.", status=401)
     rule = registry.get(action)
@@ -84,14 +84,17 @@ def _rule_for(actor, action: str) -> Rule:
     return rule
 
 
-def check(actor, action: str, target=None) -> None:
-    rule = _rule_for(actor, action)
+def check_object(actor, rule: Rule, target) -> None:
     if rule.object_check is not None and target is not None and not rule.object_check(actor, target):
         raise Denied()
 
 
+def check(actor, action: str, target=None) -> None:
+    check_object(actor, require(actor, action), target)
+
+
 def scope(actor, action: str, queryset):
-    rule = _rule_for(actor, action)
+    rule = require(actor, action)
     if rule.scope is None:
         return queryset
     return rule.scope(actor, queryset)

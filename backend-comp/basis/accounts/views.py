@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
@@ -27,9 +27,17 @@ class _TokenView(APIView):
         return ok(serializer.validated_data)
 
 
+class LoginUsernameThrottle(SimpleRateThrottle):
+    scope = "login_user"
+
+    def get_cache_key(self, request, view):
+        username = str(request.data.get("username", "")).strip().lower()
+        return self.cache_format % {"scope": self.scope, "ident": username or self.get_ident(request)}
+
+
 class LoginView(_TokenView):
     serializer_class = LoginSerializer
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ScopedRateThrottle, LoginUsernameThrottle]
     throttle_scope = "login"
 
 

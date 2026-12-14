@@ -114,6 +114,7 @@ def test_crud_rejects_status_field_of_transition_model():
 
 def test_crud_update_with_stale_version_conflicts(make_user, isolated_policies):
     crud = CrudCommands(Note, ["title"], "t")
+    isolated_policies.register("t.read", roles=("writer",))
     isolated_policies.register("t.update", roles=("writer",))
     note = Note.objects.create(title="a")
     with pytest.raises(Conflict) as caught:
@@ -123,7 +124,7 @@ def test_crud_update_with_stale_version_conflicts(make_user, isolated_policies):
 
 def test_crud_create_update_delete_flow(make_user, isolated_policies):
     crud = CrudCommands(Note, ["title"], "t")
-    for verb in ("create", "update", "delete"):
+    for verb in ("read", "create", "update", "delete"):
         isolated_policies.register(f"t.{verb}", roles=("writer",))
     actor = make_user("w", roles=["writer"])
     note = execute(crud["create"], actor, payload={"title": "a"})

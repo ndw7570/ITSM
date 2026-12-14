@@ -27,7 +27,7 @@ policy.register("note.attach", roles=("writer",), object_check=_own)
 policy.register("note.detach", roles=("writer",), object_check=_own)
 allow(Note, "note")
 
-crud = CrudCommands(Note, ["title", "rrn"], "note")
+crud = CrudCommands(Note, ["title", "rrn"], "note", output=NoteSerializer)
 
 
 class VersionInput(serializers.Serializer):
@@ -37,6 +37,7 @@ class VersionInput(serializers.Serializer):
 class SubmitNote(Command):
     action = "note.submit"
     model = Note
+    scope_action = "note.read"
     input = VersionInput
     output = NoteSerializer
 
@@ -48,6 +49,7 @@ class SubmitNote(Command):
 class ApproveNote(Command):
     action = "note.approve"
     model = Note
+    scope_action = "note.read"
     input = VersionInput
     output = NoteSerializer
 
