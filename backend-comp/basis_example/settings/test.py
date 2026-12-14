@@ -15,3 +15,4 @@ BASIS = {
     "ENCRYPTION_KEY_VERSION": "1",
     "INDEX_KEY": "aWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWk=",
 }
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

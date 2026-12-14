@@ -9,6 +9,7 @@ BASIS_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "basis",
     "basis.accounts",
+    "basis.audit",
 ]
 
 INSTALLED_APPS = [
