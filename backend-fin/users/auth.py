@@ -1,0 +1,29 @@
+from django.contrib.auth import get_user_model
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.utils import get_md5_hash_password
+
+
+def issue_tokens(user) -> dict:
+    refresh = RefreshToken.for_user(user)
+    return {"access": str(refresh.access_token), "refresh": str(refresh)}
+
+
+def refresh_owner_id(token: RefreshToken):
+    return token.get(api_settings.USER_ID_CLAIM)
+
+
+class LiveUserRefreshSerializer(TokenRefreshSerializer):
+
+    def validate(self, attrs):
+        token = RefreshToken(attrs["refresh"])
+        user = get_user_model().objects.filter(
+            **{api_settings.USER_ID_FIELD: refresh_owner_id(token)}, is_active=True,
+        ).first()
+        if user is None:
+            raise InvalidToken("계정이 없거나 잠겼습니다.")
+        if token.get(api_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password):
+            raise InvalidToken("비밀번호가 바뀌어 다시 로그인해야 합니다.")
+        return super().validate(attrs)

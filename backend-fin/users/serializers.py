@@ -152,6 +152,10 @@ class PasswordChangeSerializer(serializers.Serializer):
     new_password = serializers.CharField()
 
 
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
+
+
 class LoginSerializer(TokenObtainPairSerializer):
     """
     로그인. **기한이 지난 임시 비밀번호는 받지 않는다.**

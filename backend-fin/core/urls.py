@@ -26,7 +26,7 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
     TokenVerifyView,
 )
-from users.views import ThrottledTokenObtainPairView
+from users.views import LogoutView, ThrottledTokenObtainPairView
 from django.urls import path
 
 urlpatterns = [
@@ -46,6 +46,7 @@ urlpatterns = [
     path("users/", include("users.urls")),
     path("users/auth/login/", ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("users/auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("users/auth/logout/", LogoutView.as_view(), name="logout"),
     path("users/auth/verify/", TokenVerifyView.as_view(), name="token_verify"),
 
     # OpenAPI 스키마(JSON)

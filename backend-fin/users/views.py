@@ -8,6 +8,8 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from core.views.response import success_response
@@ -15,6 +17,7 @@ from hr.models.common.audit import AuditEntry
 from hr.models.employee.employee import Employee
 
 from . import account_delete
+from .auth import issue_tokens, refresh_owner_id
 from . import tier as tier_svc
 
 from .roles import actor_name_of, actor_role_of, assignable_roles, grantable_roles
@@ -27,6 +30,7 @@ from .serializers import (
     AccountEmployeeSerializer,
     AccountSerializer,
     LoginSerializer,
+    LogoutSerializer,
     MeSerializer,
     PasswordChangeSerializer,
     RoleAssignSerializer,
@@ -96,7 +100,24 @@ class PasswordChangeView(APIView):
             employee=getattr(profile, "employee", None),
             action="비밀번호 변경",
         )
-        return success_response({"must_change_password": False})
+        return success_response({"must_change_password": False, **issue_tokens(request.user)})
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = LogoutSerializer
+
+    def post(self, request: Request) -> Response:
+        body = LogoutSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            token = RefreshToken(body.validated_data["refresh"])
+        except TokenError as error:
+            raise ValidationError({"refresh": str(error)}) from error
+        if refresh_owner_id(token) != request.user.pk:
+            raise PermissionDenied("자기 토큰만 로그아웃할 수 있습니다.")
+        token.blacklist()
+        return success_response({"logged_out": True})
 
 
 class CanGrantRole(BasePermission):

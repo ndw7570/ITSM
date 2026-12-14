@@ -131,6 +131,8 @@ SIMPLE_JWT = {
 
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    "CHECK_REVOKE_TOKEN": True,
+    "TOKEN_REFRESH_SERIALIZER": "users.auth.LiveUserRefreshSerializer",
 
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
