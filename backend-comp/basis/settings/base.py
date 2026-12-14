@@ -10,6 +10,7 @@ BASIS_APPS = [
     "basis",
     "basis.accounts",
     "basis.audit",
+    "basis.attachments",
 ]
 
 INSTALLED_APPS = [

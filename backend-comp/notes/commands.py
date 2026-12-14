@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from basis import policy
+from basis.attachments.service import allow
 from basis.commands import Command, CrudCommands
 from notes.models import Note
 from notes.serializers import NoteSerializer
@@ -22,6 +23,9 @@ policy.register("note.update", roles=("writer",), object_check=_own)
 policy.register("note.delete", roles=("writer",), object_check=_own)
 policy.register("note.submit", roles=("writer",), object_check=_own)
 policy.register("note.approve", roles=("reviewer",))
+policy.register("note.attach", roles=("writer",), object_check=_own)
+policy.register("note.detach", roles=("writer",), object_check=_own)
+allow(Note, "note")
 
 crud = CrudCommands(Note, ["title", "rrn"], "note")
 

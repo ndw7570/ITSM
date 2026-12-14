@@ -1,10 +1,13 @@
 from django.conf import settings
 from django.db import models, transaction
 from django.db.models import Q, UniqueConstraint
+from django.dispatch import Signal
 
 from basis import clock
 from basis.conf import setting
 from basis.errors import Conflict, Denied
+
+soft_deleted = Signal()
 
 PROTECTED_FIELDS = frozenset(
     {"id", "created_at", "updated_at", "created_by", "updated_by", "version", "deleted_at", "deleted_by"}
@@ -110,6 +113,7 @@ class SoftDeleteModel(BaseModel):
             self.deleted_by = by
             self.version += 1
             self.save(update_fields=["deleted_at", "deleted_by", "version"])
+            soft_deleted.send(sender=type(self), instance=self, by=by)
 
     def restore(self, by=None) -> None:
         self.deleted_at = None
