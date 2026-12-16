@@ -11,16 +11,15 @@ NEW = "Qz7-kp2-wr9x-new"
 
 
 class TokenRevokeTest(APITestCase):
-
     def setUp(self):
         cache.clear()
         self.member = who("r-member")
-        self.boss = who("r-boss", Tier.SUPER_ADMIN)
+        self.boss = who("r-boss", Tier.ADMIN)
 
     def login(self, username="r-member", password=OLD):
         res = self.client.post(reverse("token_obtain_pair"), {"username": username, "password": password}, format="json")
         self.assertEqual(res.status_code, 200, res.data)
-        return res.data
+        return res.data["results"]
 
     def me(self, access):
         self.client.force_authenticate(user=None)

@@ -1,4 +1,6 @@
 DETAIL_PARAM = 'detail'
+VIEW_PARAM = 'view'
+VIEW_OPTIONS = 'options'
 
 EXCLUDE_FROM_STRICT_CHECK = {
     'page',
@@ -7,15 +9,6 @@ EXCLUDE_FROM_STRICT_CHECK = {
     'ordering',
     'cursor',
     'soft_delete_mode',
-    'year',
-    'month',
     DETAIL_PARAM,
-
-    # 공통 아님
-    'summary',
-    'dup_check',
-    'create',
-    'mode',
-    'code'
-    # 'restore'
+    VIEW_PARAM,
 }

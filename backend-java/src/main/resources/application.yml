@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: backend-java
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  messages:
+    basename: messages
+    fallback-to-system-locale: false
+  mvc:
+    problemdetails:
+      enabled: false
+  web:
+    resources:
+      add-mappings: false
+    locale: ko_KR
+    locale-resolver: fixed
+
+server:
+  error:
+    whitelabel:
+      enabled: false
+    include-stacktrace: never
+    include-message: never
+
+springdoc:
+  api-docs:
+    path: /schema
+  swagger-ui:
+    path: /docs
+
+frame:
+  jwt:
+    secret: ${JWT_SECRET}
+  proxy:
+    count: ${FRAME_PROXY_COUNT}

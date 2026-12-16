@@ -1,36 +1,23 @@
-# Python 바이트코드 파일 (어디에 있든)
 *.pyc
 
-# Python 캐시 디렉토리 (보통 Python 3부터 사용)
 __pycache__/
 
-# 파이썬 최적화 바이트코드 파일 (선택적)
-# *.pyo
-# *.pyd
-
-# 시크릿 — 커밋되면 이력에 영구히 남아 재발급 외에 방법이 없다
 .env
 .env.*
 !.env.example
 core/secret/*.json
 
-# 가상환경 (수백 MB, 환경마다 재생성하는 것이 맞다)
 .venv/
 venv/
 
-# 빌드 산출물 (collectstatic 결과)
 staticfiles/
 
-# IDE
 .idea/
 .vscode/
 
-# 로그
 *.log
 logs/
 
-# 커버리지 측정 결과물. 설정(.coveragerc)은 커밋하고 측정값은 안 한다 —
-# 사람마다 달라지고 합칠 수 없다
 .coverage
 .coverage.*
 htmlcov/

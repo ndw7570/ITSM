@@ -1,13 +1,3 @@
-"""
-시스템 계정은 **업무를 고치지 않는다** (2026-11-02).
-
-정책은 전부터 있었는데 **막는 코드가 없었다.** `has_role()` 이 `admin` 이상을
-통과시키므로 시스템 관리자도 링크 발급 · 승인 · 확정이 그대로 됐다 —
-실제로 입사 예정자 관리에서 링크 발급이 눌렸다.
-
-여기서 보는 것은 **길목 하나가 전부 막는가** 다. 뷰마다 가드를 다는 방식은
-하나 빠뜨리면 그 자리만 열린 채 남고 그 줄은 눈에 안 띈다.
-"""
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
@@ -31,23 +21,17 @@ def who(name: str, tier: str, role=None) -> User:
 
 
 def detail_of(res) -> str:
-    """미들웨어는 `JsonResponse` 라 `.data` 가 없다 - 본문을 직접 읽는다"""
-    import json
-    return json.loads(res.content or b"{}").get("detail", "")
+    return res.json().get("message", "")
 
 
 class SystemAdminWriteTest(APITestCase):
     def setUp(self):
         self.sys = who("ro-sys", Tier.SYSTEM_ADMIN)
-        # ★ `force_authenticate` 는 **DRF 요청에만** 사용자를 심는다. 미들웨어는
-        #   그보다 먼저 돌아 `request.user` 가 비어 있어 **아무것도 안 막힌다** -
-        #   실제로 이 시험이 404 로 통과할 뻔했다. 진짜 토큰을 박는다
         self.client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(self.sys)}",
         )
 
     def test_a_business_write_is_refused(self):
-        """있는 주소든 없는 주소든 **쓰기면 길목에서 막힌다**"""
         res = self.client.post(BUSINESS, {}, format="json")
 
         self.assertEqual(res.status_code, 403, res.content)
@@ -61,24 +45,22 @@ class SystemAdminWriteTest(APITestCase):
             self.assertEqual(res.status_code, 403, call.__name__)
 
     def test_reading_is_open(self):
-        """**절차를 볼 수는 있어야** 운영이 된다. 403 이 아니면 통과다"""
         res = self.client.get(BUSINESS)
 
         self.assertNotEqual(res.status_code, 403, res.content)
 
     def test_granting_a_role_is_open(self):
-        """이 계정이 **하라고 있는 일**이다"""
         target = who("ro-target", Tier.USER)
 
         res = self.client.patch(
             f"/users/accounts/{target.pk}/role/",
-            {"role": "hr"}, format="json",
+            {"role": "role_a"}, format="json",
         )
 
         self.assertEqual(res.status_code, 200, res.content)
 
     def test_setting_a_tier_is_open(self):
-        target = who("ro-target2", Tier.USER, role="hr")
+        target = who("ro-target2", Tier.USER, role="role_a")
 
         res = self.client.patch(
             f"/users/accounts/{target.pk}/tier/",
@@ -88,7 +70,6 @@ class SystemAdminWriteTest(APITestCase):
         self.assertEqual(res.status_code, 200, res.content)
 
     def test_changing_my_own_password_is_open(self):
-        """막으면 임시 비밀번호를 못 바꿔 **로그인 자체가 막힌다**"""
         res = self.client.post(
             "/users/password/",
             {"current_password": "x", "new_password": "Str0ng!pass9"},
@@ -99,10 +80,8 @@ class SystemAdminWriteTest(APITestCase):
 
 
 class OtherTiersAreUntouchedTest(APITestCase):
-    """★ **막는 것은 시스템 관리자 하나뿐이다.** 넓게 잡으면 앱이 죽는다"""
-
-    def test_a_super_admin_still_writes(self):
-        boss = who("ro-sup", Tier.SUPER_ADMIN, role="hr")
+    def test_an_admin_still_writes(self):
+        boss = who("ro-admin", Tier.ADMIN, role="role_a")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(boss)}")
 
         res = self.client.post(BUSINESS, {}, format="json")
@@ -113,3 +92,65 @@ class OtherTiersAreUntouchedTest(APITestCase):
         res = self.client.post(BUSINESS, {}, format="json")
 
         self.assertNotEqual(res.status_code, 403, res.content)
+
+
+class SystemAdminInDjangoAdminTest(APITestCase):
+    def setUp(self):
+        self.master = who("adm-master", Tier.SYSTEM_ADMIN)
+        self.client.force_login(self.master)
+
+    def test_business_models_are_read_only(self):
+        from sample.models import Category
+
+        res = self.client.post("/admin/sample/category/add/", {"code": "x", "name": "x", "sort_order": 0})
+
+        self.assertEqual(res.status_code, 403)
+        self.assertFalse(Category.objects.filter(code="x").exists())
+
+    def test_business_models_can_still_be_read(self):
+        self.assertEqual(self.client.get("/admin/sample/category/").status_code, 200)
+
+    def test_account_screens_are_read_only_too(self):
+        res = self.client.post(f"/admin/auth/user/{self.master.pk}/change/", {"is_active": ""})
+
+        self.assertEqual(res.status_code, 403)
+        self.master.refresh_from_db()
+        self.assertTrue(self.master.is_active)
+
+    def test_every_staff_account_is_read_only_in_admin(self):
+        root = User.objects.create_superuser(username="adm-root", password="x")
+        self.client.force_login(root)
+
+        self.assertEqual(self.client.post("/admin/auth/user/add/", {}).status_code, 403)
+
+    def test_a_plain_staff_account_is_read_only_too(self):
+        from django.contrib.auth.models import Permission
+
+        staff = User.objects.create_user(username="adm-staff", password="x", is_staff=True)
+        staff.user_permissions.set(Permission.objects.all())
+        self.client.force_login(staff)
+
+        res = self.client.post("/admin/auth/user/add/", {"username": "made-in-admin", "password1": "x", "password2": "x"})
+
+        self.assertEqual(res.status_code, 403)
+        self.assertFalse(User.objects.filter(username="made-in-admin").exists())
+
+    def test_admin_login_stays_open(self):
+        self.client.logout()
+
+        self.assertNotEqual(self.client.post("/admin/login/", {}).status_code, 403)
+
+    def test_login_and_logout_stay_open(self):
+        self.assertNotEqual(self.client.post("/admin/logout/").status_code, 403)
+
+
+class SessionCannotMaskTheTokenUserTest(APITestCase):
+    def test_a_system_admin_token_on_someone_elses_session_is_still_read_only(self):
+        plain = who("mask-plain", Tier.USER, role="role_a")
+        master = who("mask-master", Tier.SYSTEM_ADMIN)
+        self.client.force_login(plain)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(master)}")
+
+        res = self.client.post(BUSINESS, {}, format="json")
+
+        self.assertEqual(res.status_code, 403, res.content)

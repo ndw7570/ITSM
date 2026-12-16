@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:h2:mem:frame;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1}
+    username: ${TEST_DB_USERNAME:sa}
+    password: ${TEST_DB_PASSWORD:}
+  jpa:
+    properties:
+      hibernate:
+        session_factory:
+          statement_inspector: com.interxlab.frame.SqlLog
+  flyway:
+    locations: classpath:db/migration,classpath:db/vendor/{vendor},classpath:db/test,classpath:db/test-vendor/{vendor}
+
+frame:
+  roles:
+    role_a: 역할 A
+    role_b: 역할 B
+    role_c: 역할 C
+    role_d: 역할 D
+    role_e: 역할 E
+  security:
+    https-redirect: false
+  proxy:
+    count: 1
+  rate-limits:
+    anon: 100000/min
+    user: 100000/min
+    login: 100000/min
+  jwt:
+    secret: test-only-synthetic-signing-key-0123456789

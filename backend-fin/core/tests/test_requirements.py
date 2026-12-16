@@ -22,7 +22,6 @@ def pinned(path: Path) -> dict[str, str]:
 
 
 class RequirementsTest(SimpleTestCase):
-
     def test_runtime_requirements_hold_only_used_packages(self):
         self.assertEqual(UNUSED & pinned(ROOT / "requirements.txt").keys(), set())
 

@@ -1,12 +1,9 @@
-#!/usr/bin/env python
-"""Django's command-line utility for administrative tasks."""
 import os
 import sys
 
 
 def main():
-    """Run administrative tasks."""
-    default = "core.settings_test" if sys.argv[1:2] == ["test"] else "core.settings"
+    default = "config.settings_test" if sys.argv[1:2] == ["test"] else "config.settings"
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", default)
     try:
         from django.core.management import execute_from_command_line
