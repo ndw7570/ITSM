@@ -17,8 +17,10 @@ backend-fin(Django 공용 틀)의 정책을 그대로 Java 로 새로 만든다.
 ## 빌드 · 테스트 명령
 
 ```
-docker run --rm -m 2g -e MAVEN_OPTS="-Xmx768m" -v "<backend-java 절대경로>:/app" -v frame-m2:/root/.m2 -w /app maven:3.9-eclipse-temurin-17 mvn -B -ntp test
+docker run --rm -m 2g -e MAVEN_OPTS="-Xmx768m" -v "<P018-itsm 절대경로>:/p018" -v frame-m2:/root/.m2 -w /p018/development/source/ITSM/backend-java maven:3.9-eclipse-temurin-17 mvn -B -ntp test
 ```
+
+- 프로젝트 루트(P018-itsm)를 올리는 까닭: `SourceMapTest` 가 프로젝트 `TOC.md` 를 읽는다.
 
 - Git Bash 에서는 앞에 `MSYS_NO_PATHCONV=1` 을 붙인다.
 - 빼는 라이브러리: 전자정부 모듈이 딸려 오는 MySQL 드라이버(GPLv2 계열) · MyBatis · iBatis · protobuf · log4j 구현체. `dependency:list` 에 0건이어야 한다.
